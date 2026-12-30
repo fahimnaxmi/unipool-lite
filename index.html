@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniPool Lite</title>
+<style>
+:root{--bg:#0D0D0D;--cd:#1A1A1A;--bd:#2A2A2A;--tx:#FFF;--mu:#A3A3A3;--go:#F5B800;--gr:#22C55E;--bl:#38BDF8;--rd:#EF4444}
+#app.sun{--bg:#FFF;--cd:#FFF;--bd:#111;--tx:#000;--mu:#222;--gr:#05692B;--bl:#075985;--rd:#A30000}
+*{box-sizing:border-box}body{margin:0;background:#333;font:16px/1.45 system-ui,sans-serif}
+#app{width:390px;height:844px;max-height:100dvh;margin:auto;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);position:relative;overflow:hidden}
+@media(max-width:500px){#app{width:100%;height:100dvh}}
+header,nav{display:flex;gap:6px;padding:8px;align-items:center;border-block:1px solid var(--bd)}header b{flex:1}
+main{flex:1;overflow:auto;padding:12px}nav button{flex:1;font-size:13px;white-space:nowrap;padding:0}
+button,input,select,textarea,summary{font:inherit;min-height:48px;min-width:48px;border-radius:12px;border:1px solid var(--bd);background:var(--cd);color:var(--tx);padding:8px 12px}
+button{cursor:pointer}button:disabled{opacity:.45}:focus-visible{outline:3px solid var(--bl)}
+.go,[aria-pressed=true]{background:var(--go);color:#0D0D0D;border-color:var(--go)}
+input:not([type=radio],[type=checkbox]),select,textarea{width:100%;margin:4px 0}
+.c{background:var(--cd);border:1px solid var(--bd);border-radius:16px;padding:12px;margin:0 0 10px}
+.w{width:100%;margin:4px 0;text-align:left}.r{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+small{display:block;font-size:14px;color:var(--mu)}[aria-pressed=true] small{color:#0D0D0D}
+.g{color:var(--gr)}.y{color:var(--go)}.sun .y{color:#705300}.e{color:var(--rd)}h2,h3{margin:4px 0 8px}
+label{display:flex;gap:8px;align-items:center;min-height:48px}input[type=checkbox],input[type=radio]{width:20px;height:20px;min-width:0;min-height:0;padding:0;flex:none;accent-color:var(--go)}
+.who{display:flex;gap:10px;align-items:center;margin:4px 0}.who svg{width:48px;height:48px;flex:none}.who small b{color:var(--gr)}
+#box{height:min(260px,35dvh);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--bd);border-radius:12px}
+.b{max-width:82%;padding:8px 12px;border-radius:14px;overflow-wrap:anywhere;background:var(--cd);border:1px solid var(--bd);align-self:flex-start}
+.b.me{align-self:flex-end;background:var(--go);border-color:var(--go);color:#0D0D0D}.b small{font-size:11px;color:inherit;opacity:.8;text-align:right}
+.pill{border-radius:99px;font-size:13px}.hero{text-align:center;margin:12px 0}.hero div{font-size:44px}label.f{min-height:0;margin-top:8px;font-size:14px}
+label.fl{display:block;min-height:0;margin-top:8px;font-size:14px}.fl input{display:block;width:100%}
+.rates{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}.rates span{border:1px solid var(--bd);border-radius:8px;padding:6px;font-size:14px}
+.how{margin:10px 0}.how li{margin:4px 0;font-size:14px}.how ul{padding-left:18px;margin:4px 0}#ch{flex:1;width:auto;min-width:0}
+#slot{height:200px;margin:8px 0}#map{height:100%;border-radius:16px}#map svg.offline-svg{width:100%;height:100%}
+#app:not(.sun) .leaflet-tile-pane{filter:invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%)}
+.dot{width:16px;height:16px;border-radius:50%;background:#38BDF8;animation:p 1.5s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #38BDF8}100%{box-shadow:0 0 0 14px transparent}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+dialog{width:min(360px,94vw);max-height:90dvh;background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:16px}
+#toast{position:absolute;bottom:80px;left:12px;right:12px;background:var(--go);color:#000;border-radius:12px;padding:12px}#toast:empty{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+<header><b>UniPool Lite</b><button id="out" data-a="logout" hidden>Log out</button><button id="th" data-a="theme"></button></header>
+<main id="m"></main>
+<nav id="nv"></nav>
+<div id="toast" role="status"></div>
+<dialog id="d"><div id="db"></div><p id="dlgMsg" class="y" role="alert"></p><button class="w" data-a="close">Close</button></dialog>
+</div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),KEY='unipool';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST=[['Varsity Mall / Sisiran',6.4628,100.5028,1],['DPP Laluan A/B (Petronas / EON / TM)',6.466,100.4995,1],['DPP Laluan C (Bank Muamalat / YAB)',6.4735,100.5105,1],['DKG 5 & DKG 6 (DPP MAS / TNB)',6.4565,100.506,1],['UUM Library / Canselori',6.4638,100.5062,1],['Bukit Kachi (Bank Rakyat / SME Bank)',6.4472,100.5268,1],['Taman Universiti (Taman U)',6.4435,100.471,0],['Changlun Bus Terminal / C-Mart',6.4332,100.4275,0],['KTM Arau Station',6.4278,100.2735,0]];
+const DR=[{seats:4,m:'295104',n:'Aiman Hakim',v:'Perodua Bezza 1.3L EEV',f:.13,p:'KFA 4821',r:4.7,c:3,t:'New Driver',rv:[['Siti Aisyah','2 days ago','Friendly and careful.'],['Haziq Z.','5 days ago','On time.'],['Farah N.','1 week ago','Clean car.']]},
+{seats:4,m:'293847',n:'Nurul Izzah',v:'Honda City 1.5L Hybrid',f:.1,p:'PQR 7319',r:4.9,c:24,t:'Female-Only · OKU-Friendly',fe:1,ok:1,rv:[['Priya Devi','Yesterday','Very safe drive.'],['Aina Sofea','3 days ago','Helpful and polite.'],['Nadia K.','1 week ago','Comfortable ride.']]},
+{seats:3,m:'297619',n:'Faris Danial',v:'Proton Persona 1.5L Petrol',f:.17,p:'KFB 9012',r:4.8,c:11,t:'UUM Student',rv:[['Amirul H.','2 days ago','Smooth trip.'],['Mei Ling','4 days ago','Punctual.'],['Danish F.','1 week ago','Good driver.']]}];
+const Q=[{n:'Priya Devi',m:'298412',g:'Female',a:0,b:8,pax:1,lug:1},{n:'Daniel Hakim',m:'301145',g:'Male',a:3,b:7,ok:1,pax:2,lug:0}];
+const AGE=[4,8,13,18,24,6,11,15,21,27];
+// name: [background, skin, hair or hijab, shirt, style]
+const LOOK={'Aiman Hakim':['#0EA5E9','#D9A066','#1F1410','#1E3A5F','short'],'Nurul Izzah':['#F5B800','#E8B48A','#7C3A6B','#4C1D47','hijab'],'Faris Danial':['#22C55E','#C68B59','#3B2314','#14532D','wave'],'Priya Devi':['#F472B6','#A86B45','#17100E','#0F766E','long'],'Daniel Hakim':['#A78BFA','#EBC09A','#5B3A1E','#7F1D1D','side']};
+function avatar(id){const[bg,sk,h,sh,st]=LOOK[id]||['#94A3B8','#D9A066','#222','#334155','short'];
+const back={hijab:`<path d="M12 54C8 2 56 2 52 54Z" fill="${h}"/>`,long:`<path d="M15 48C10 4 54 4 49 48Z" fill="${h}"/>`}[st]||'';
+const top={short:'M20 24C19 8 45 8 44 24C38 18 26 18 20 24Z',wave:'M19 27C14 8 30 6 34 11C44 7 50 17 44 27C40 17 35 21 30 18C27 22 22 20 19 27Z',side:'M20 27C16 7 48 7 44 23C36 22 30 17 28 14C27 20 23 22 20 27Z',long:'M20 26C20 9 44 9 44 26C36 24 30 18 29 15C27 21 24 24 20 26Z',hijab:'M19 27C18 7 46 7 45 27C41 14 23 14 19 27Z'}[st];
+return`<svg viewBox="0 0 64 64" role="img" aria-label="Portrait of ${esc(id)}"><circle cx="32" cy="32" r="32" fill="${bg}"/>${back}<path d="M11 57Q15 43 32 43T53 57Q44 64 32 64T11 57Z" fill="${st=='hijab'?h:sh}"/><path d="M27 34h10v11q-5 4-10 0Z" fill="${st=='hijab'?h:sk}"/><ellipse cx="32" cy="27" rx="12" ry="14" fill="${sk}"/><path d="${top}" fill="${h}"/><circle cx="27" cy="28" r="1.5" fill="#222"/><circle cx="37" cy="28" r="1.5" fill="#222"/><path d="M28 35q4 3 8 0" fill="none" stroke="#7A3B2E" stroke-width="1.5" stroke-linecap="round"/></svg>`}
+const who=p=>`<div class="who">${avatar(p.n)}<div><b>${esc(p.n)}</b><small>Matric: ${p.m} · <b>✓ Verified UUM</b></small></div></div>`;
+const BUS=[['DKG 1 & DKG 2',10],['DKG 3 / UUM Library',16],['DKG 4',8],['DKG 5 & DKG 6',22],['Varsity Mall / Sisiran',18],['Inasis Laluan A (MISC / BSN / TM / Sime Darby)',17],['Inasis Laluan B (EON / Maybank / Petronas)',12],['Inasis Laluan C (YAB / Bank Muamalat)',9],['Bukit Kachi (Bank Rakyat / SME Bank)',26],['Taman U Gate',6]].map((a,i)=>({n:a[0],c:a[1],g:i<5?'DKG & Central':'Inasis & Gate',ts:Date.now()-AGE[i]*6e4,u:'Sample data',note:''}));
+let S={sun:0,saver:0,u:null,role:'p',a:0,b:4,tier:'Super Saver',log:[],bus:BUS,rev:[],dv:null,trip:null,job:null,tc:0,bc:0,on:0,splitMode:'mid',match:null,pax:1,lug:0,cancels:[],recentChat:null,jobMsgs:[],est:{n:2,km:3.5,svc:'Super Saver',car:'Hybrid'},fc:{n:3,km:12}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch{}
+S.log=S.log.filter(x=>Date.now()-x.ts<2592e6);
+S.bus=S.bus.map((b,i)=>b.ts>0?b:{...b,ts:Date.now()-AGE[i%10]*6e4});
+const live=()=>S.recentChat&&Date.now()<S.recentChat.expiresAt;
+if(!live())S.recentChat=null;
+const DEMO={email:'aina@uum.edu.my',name:'Nur Aina',matric:'290000',gender:'Female',photo:true,dv:{p:'KFA 4821',powertrain:'EEV (Energy Efficient Vehicle)',cc:'1.3L',f:.13,label:'Perodua Bezza 1.3L EEV',seats:4}};
+if(!Array.isArray(S.accounts))S.accounts=[];
+if(!S.accounts.some(a=>a.email==DEMO.email))S.accounts.push(JSON.parse(JSON.stringify(DEMO)));
+S.accounts.forEach(a=>{if(a.dv&&!a.dv.seats)a.dv.seats=4});
+S.cancels=S.cancels.filter(x=>Date.now()-x.ts<2592e6);
+const account=()=>S.u&&S.accounts.find(a=>a.email==S.u.email&&a.matric==S.u.matric);
+if(!account())S.u=S.trip=S.job=S.recentChat=S.dv=null;
+let auth='login';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let tab='Home',bad=false,flt={},bf='All',map,layer,mapEl,mapKey,mapLine,loading,failed,tt,chatCtx;
+const toast=t=>{$('#toast').textContent=t;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',3500)};
+const dlg=h=>{chatCtx=null;$('#db').innerHTML=h;$('#dlgMsg').textContent='';$('#d').open||$('#d').showModal()};
+const msg=t=>$('#dlgMsg').textContent=t;
+const clock=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const ago=t=>{const m=Math.max(0,Math.floor((Date.now()-t)/6e4));return m<1?'Just now':m<60?`${m} min${m>1?'s':''} ago`:m<1440?`${Math.floor(m/60)} h ago`:`${Math.floor(m/1440)} d ago`};
+const reported=t=>`Reported ${clock(t)} · ${ago(t)}`;
+const left=()=>{const s=Math.max(0,Math.ceil((S.recentChat.expiresAt-Date.now())/1000));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const rm=x=>'RM'+x.toFixed(2),half=x=>Math.round(x*2)/2,kg=x=>x.toFixed(2)+' kg';
+function trip(a=S.a,b=S.b,pax=S.pax,lug=S.lug,mode=S.splitMode){const A=ST[a],B=ST[b],on=A[3]&&B[3],has=i=>a==i||b==i,other=a>5?b:a;
+let km=Math.hypot((A[1]-B[1])*111,(A[2]-B[2])*110.5)*1.3,f;
+if(has(8)&&(A[3]||B[3])){km=18.5;f=[24,13.2]}
+else if(has(8)&&has(6)){km=15;f=[21.6,10.8]}
+else if(has(7)&&ST[other==7?b:other][3]){km=12;f=[15,8.5]}
+else if(has(6)&&(A[3]||B[3]))f=[7,4];
+else if(on&&km<=1.5)f=[3,1.5];else if(on&&km<=3)f=[4,2.5];else if(on&&has(5)&&km<=5)f=[5,3];
+else{const s=on?Math.max(3,half(2.5+km*.7)):Math.max(6,half(3+km*1.1));f=[s,half(s*.57)]}
+const base=f[0],paxFee=(pax-1)*(on?1:2),lugFee=lug?(on?1:2):0,extra=paxFee+lugFee,wm=1+(pax-1)*.03+(lug?.04:0),mid=mode=='mid';
+const[leg1,leg2,via]={'5-3':[1.5,3.5,'Sisiran'],'0-8':[2.4,21.6,'Taman U'],'1-3':[1,3,'Laluan B']}[a+'-'+b]||[Math.round(base*1.5)/10,base-Math.round(base*1.5)/10,'a midway point'];
+const peer=mid?Math.round(leg2*10)/20:base/2,split=base-peer;
+return{km,on,base,solo:base+extra,ss:split+extra,split,paxFee,lugFee,pax,lug,wm,peer,leg1,leg2,via,route:A[0]+' → '+B[0]}}
+const rating=d=>{const x=S.rev.filter(r=>r.d==d.n);return[((d.r*d.c+x.reduce((s,r)=>s+r.s,0))/(d.c+x.length)).toFixed(1),d.c+x.length]};
+const opt=(l,v)=>l.map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('');
+const chip=(a,v,l,on)=>`<button data-a="${a}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
+
+function home(){const c=live()?`<div class="c" id="rc"><b>💬 Recent Trip Safe Chat (Lost & Found) — ${DR[S.recentChat.d].n} • <span id="left">${left()}</span> left</b><button class="w go" data-a="chat" data-v="recent">Open Chat</button></div>`:'';
+if(S.trip)return c+active();
+return c+`${['a','b'].map(k=>`<label for="${k}">${k=='a'?'Pickup':'Drop-off'}</label><input id="${k}" data-loc="${k}" value="${esc(ST[S[k]][0])}" autocomplete="off">`).join('')}<div id="list"></div>
+<div class="r"><button data-a="gps">GPS</button>${chip('saver','','Hide Map (Data Saver)',S.saver)}</div><small>GPS is simulated and pins Varsity Mall.</small><div id="slot"></div><div id="opts"></div>`}
+const specs=x=>`${x.pax||1} pax · ${x.lug?'With luggage':'No luggage'}`;
+const rideName=(service,pax)=>service=='Solo Ride'&&pax>1?`Group Ride (${pax} pax)`:service;
+function options(){const o=$('#opts');if(!o)return;
+if(bad||S.a==S.b){o.innerHTML=`<p class="e" role="alert">${bad?'Outside pilot corridor. Please choose one of the supported UUM, Changlun, or KTM Arau stops.':'Choose two different stops.'}</p><button class="w" disabled>Select Driver</button>`;return}
+if(S.pax>=3)S.tier='Solo Ride';
+if(S.tier!='Super Saver'||S.match!=S.a+'-'+S.b)S.splitMode='mid';
+const t=trip(),open=o.querySelector('details')?.open,A0=ST[S.a][0].split(' (')[0],B0=ST[S.b][0].split(' (')[0],mid=S.splitMode=='mid';
+const why=(mid?`Leg 1 ${A0} → ${t.via}, just you: ${rm(t.leg1)}. Leg 2 ${t.via} → ${B0}: ${rm(t.leg2)} ÷ 2 = ${rm(t.peer)}. The peer joining at ${t.via} pays ${rm(t.peer)}.`:`Same pickup and drop-off: ${rm(t.base)} ÷ 2 = ${rm(t.split)}.`)+` Your total: base split ${rm(t.split)} + extra passenger load ${rm(t.paxFee)} + luggage ${rm(t.lugFee)} = ${rm(t.ss)}. You save ${rm(t.solo-t.ss)}.`;
+const tier=(n,p)=>`<button class="w" data-a="tier" data-v="${n}" aria-pressed="${S.tier==n}">${rideName(n,S.pax)} · ${rm(p)}${S.pax>1?` total · ${rm(p/S.pax)}/pax`:''}</button>`;
+const load=`<div class="c"><b>Passengers</b><div class="r">${[1,2,3,4].map(n=>chip('pax',n,n+' pax',S.pax==n)).join('')}</div><button class="w" data-a="lug" aria-pressed="${!!S.lug}">${S.lug?'🧳 With Luggage':'No Luggage'}</button></div>`;
+const saver=S.pax>=3?`<p>3–4 passengers already fill the car as a group carpool — book Group Ride below.</p>`:`${tier('Super Saver',t.ss)}
+<details ${open?'open':''}><summary>Why ${rm(t.ss)}? See fair split ▾</summary><p>${why} If no co-rider joins before departure, you will be notified to switch to Solo (full fare) or cancel free.</p></details>`;
+o.innerHTML=`${load}<div class="c"><h3>${t.on?'Bus First (RM0.00)':'Bus First — Feeder / public bus (lowest emissions)'}</h3>${t.on?'<b class="g">Recommended on campus — free UUM shuttle available</b>':'<small>Bus fare varies and is not counted as savings.</small>'}<button class="w go" data-a="bus">Take Bus</button></div>${t.on?'<small>Car options: recommended only for OKU, late hours, or full bus.</small>':''}
+<small>About ${t.km.toFixed(1)} km (estimate)</small><div class="c"><h3>Super Saver</h3>${saver}</div>
+${tier('Solo Ride',t.solo)}<button class="w go" data-a="drivers">Select Driver</button>`}
+function matchPop(){const t=trip(),h=trip(S.a,S.b,S.pax,S.lug,'same').ss,per=p=>S.pax==2?` total · ${rm(p/2)}/pax`:'',from=ST[S.a][0].split(' (')[0],to=ST[S.b][0].split(' (')[0];
+dlg(`<h2>🤝 Same-Route Student Match!</h2><p>Another verified UUM student is heading from <b>${from} → ${to}</b> right now. Want to share this ride with a <b>50/50 split</b> to save money and cut CO₂?</p>
+<div class="c"><p><b class="g">Share 50/50: ${rm(h)}${per(h)}</b><small>Save ${rm(t.solo-h)} & lower CO₂ per person</small></p><p><b>Stay ${S.pax==2?'Group Ride':'Solo'}: ${rm(t.solo)}${per(t.solo)}</b></p></div>
+<button class="w go" data-a="match" data-v="yes">✅ Yes, Share 50/50 (${rm(h)})</button><button class="w" data-a="match" data-v="no">${S.pax==2?'Continue Group Ride (2 pax)':`Continue Solo (${rm(t.solo)})`}</button><small>Prototype nudge: simulated same-route match to encourage seat-sharing.</small>`)}
+function drivers(){const t=trip(),mode=S.tier=='Super Saver'?`Super Saver · ${S.splitMode=='mid'?'Midway segment split':'Same-route 50/50 split'}`:rideName('Solo Ride',S.pax);dlg(`<h2>Select Driver</h2><small>${mode} · ${specs(S)}</small><div class="r">${chip('flt','fe','Female-Only',flt.fe)}${chip('flt','ok','OKU-Friendly',flt.ok)}</div>`+DR.map((d,i)=>{if(flt.fe&&!d.fe||flt.ok&&!d.ok)return'';const[r,c]=rating(d),sh=S.tier=='Super Saver',no=d.fe&&S.u.g=='Male',full=S.pax>d.seats;
+return`<div class="c">${who(d)}★ ${r} (${c})<small>${d.t} · ${d.p} · Max ${d.seats} seats</small><p>⚡ ${d.v} • ${d.f.toFixed(2)} kg/km<br><b class="g">Your footprint: ${kg(t.km*d.f*t.wm/(sh?t.pax+1:t.pax))} CO₂ per person</b></p>${no?'<small class="e">Female passengers only</small>':''}${full?`<small class="e">Exceeds car limit (Max ${d.seats} seats)</small>`:''}<div class="r"><button data-a="reviews" data-v="${i}">⭐ Reviews (${c})</button><button class="go" data-a="book" data-v="${i}" ${no||full?'disabled':''}>Book ${rm(sh?t.ss:t.solo)}</button></div></div>`}).join(''))}
+function active(){const x=S.trip,d=DR[x.d],ready=x.ok&&x.arrived,btn=(a,l)=>`<button class="w" data-a="${a}">${l}</button>`;
+return`<div class="c"><b class="g">Offline Safety Card</b><h2>${d.p}</h2>${who(d)}<p>${d.v}<br>${esc(x.route)}<br>${rideName(x.service,x.pax)} · ${rm(x.rm)}<br>${specs(x)}${x.service=='Super Saver'?`<br>${x.split=='mid'?'Midway segment split':'Same-route 50/50 split'}`:''}</p><small>Demo booking. No real driver has been contacted.</small>
+${[['ok','Step 1: Verify Car Plate at Pickup','✓ Car Plate Verified'],['arrived','Step 2: Confirm Destination Arrived','✓ Destination Arrived']].map(([k,a,b])=>`<button class="w" data-a="step" data-v="${k}" aria-pressed="${!!x[k]}">${x[k]?b:a}</button>`).join('')}
+${btn('chat','Safe Chat')}${btn('share','Share Trip')}${btn('sos','Emergency: UUM Polis Bantuan')}<button class="w go" data-a="finish" ${ready?'':'disabled'}>Complete Trip & Rate Driver</button>${ready?'':'<small>Verify car plate & confirm arrival first to unlock rating</small>'}${btn('cancel','Cancel Ride')}</div>`}
+const stat=c=>c<15?['Normal','g']:c<=20?['Crowded','y']:['Bus Full','e'];
+function alerts(){return`<h2>Bus Alert</h2><button class="w go" data-a="report">📣 Report Bus Stop Crowd (15-min cooldown)</button><div class="r">${['All','DKG & Central','Inasis & Gate'].map(g=>chip('bf',g,g,bf==g)).join('')}</div><small>&lt;15 Normal • 15–20 Crowded • &gt;20 Full. Initial entries are sample data; new reports stay on this device.</small>`+[...S.bus].filter(s=>bf=='All'||s.g==bf).sort((a,b)=>b.c-a.c).map(s=>`<div class="c"><b>${s.n}</b><div class="${stat(s.c)[1]}">${s.c} waiting · ${stat(s.c)[0]}</div><small data-ts="${s.ts}">${reported(s.ts)}</small><small>${s.u=='Sample data'?'Sample data':'Your report'}${s.note?' · '+esc(s.note):''}</small></div>`).join('')}
+const fac=(p,c)=>p=='Electric (EV)'?.06:p=='Hybrid (HEV)'?(parseFloat(c)<=1.5?.1:.12):p[0]=='E'?({'1.3L':.13,'1.5L':.15,'1.8L+':.15}[c]||.12):({'1.3L':.15,'1.5L':.17,'1.8L+':.21}[c]||.14);
+function driver(){const v=S.dv;if(!v)return`<h2>Driver Verification</h2><input id="vn" aria-label="Name" value="${esc(S.u.name)}"><input id="vp" aria-label="Plate" placeholder="Plate number">${engine()}${seatPick()}${photos()}<button class="w" data-a="sample">Attach sample photos (for quick testing)</button><p id="sp" class="g" role="status">${S.sample?'✓ Sample photos attached':''}</p><button class="w go" data-a="verify">Submit verification</button><small>Simulated check. Photos are not uploaded or stored.</small>`;
+return`<h2>Driver</h2><small>${esc(v.p)} · ${v.label} · Max ${v.seats||4} pax · ${v.f} kg/km</small><button class="w" data-a="online" aria-pressed="${!!S.on}">${S.on?'Online':'Offline'}</button><div class="r">${chip('flt','dfe','Female Passengers Only',flt.dfe)}${chip('flt','dok','OKU-Friendly',flt.dok)}</div>`+(S.job!=null?`<div class="c"><b>Active Job</b>${who(Q[S.job])}<p><b>${specs(Q[S.job])}</b><br>${trip(Q[S.job].a,Q[S.job].b,Q[S.job].pax,Q[S.job].lug).route}<br>${rm(trip(Q[S.job].a,Q[S.job].b,Q[S.job].pax,Q[S.job].lug).ss)}</p><button class="w" data-a="chat" data-v="job">Safe Chat</button><button class="w go" data-a="done">Complete Trip</button><button class="w" data-a="abort">Cancel Ride (Safety / Suspicious Passenger)</button></div>`:!S.on?'<p>Go online to see sample requests.</p>':Q.map((p,i)=>(flt.dfe&&p.g!='Female'||flt.dok&&!p.ok)?'':`<div class="c">${who(p)}<p><b>${specs(p)}</b><br>${trip(p.a,p.b).route}<br>${rm(trip(p.a,p.b,p.pax,p.lug).ss)}</p>${p.pax>(v.seats||4)?'<small class="e">Exceeds your seat limit</small>':''}<button class="w go" data-a="accept" data-v="${i}" ${p.pax>(v.seats||4)?'disabled':''}>Accept</button></div>`).join(''))}
+const KM=[[3.5,'Campus 3.5 km'],[12,'Changlun 12 km'],[18.5,'KTM Arau 18.5 km']];
+const sel=(k,l,list,cur)=>`<label for="e_${k}">${l}</label><select id="e_${k}" data-e="${k}">${list.map(x=>{const[v,t]=Array.isArray(x)?x:[x,x];return`<option value="${v}" ${v==cur?'selected':''}>${t}</option>`}).join('')}</select>`;
+function calc(){if(S.role=='p'){const e=S.est,d=e.n*e.km,f={Hybrid:.1,EEV:.13,Petrol:.17}[e.car];
+const x=d*(e.svc=='Bus First'?.03:e.svc=='Solo'?f:f*.5),p=d*.17;
+return`<b>${kg(x)} CO₂ per day</b><small>Solo petrol car: ${kg(p)}. Difference: ${kg(Math.max(0,p-x))} less.${e.svc=='Bus First'?' Car type does not affect bus trips.':''}</small>`}
+const t=S.fc.n*S.fc.km*S.dv.f;return`<b>${kg(t)} total car CO₂ today</b><small>Per person alone: ${kg(t)}<br>Shared by 2 students: ${kg(t/2)} each<br>Shared by 3 students: ${kg(t/3)} each</small>`}
+function estimator(){const p=S.role=='p',e=p?S.est:S.fc;
+return`<details><summary>${p?'Daily Mixed-Ride Estimator':'Daily Carbon Forecast'}</summary>${!p&&!S.dv?'<p>Complete Driver Verification to forecast with your car.</p>':sel('n',p?'Expected Trips':'Planned Trips',p?[1,2,3,4]:[1,2,3,4,5,6],e.n)+sel('km','Avg Route',KM,e.km)+(p?sel('svc','Service',['Bus First','Super Saver','Solo'],e.svc)+sel('car','Car Type',['Hybrid','EEV','Petrol'],e.car):'')+`<div id="estOut" class="c" aria-live="polite">${calc()}</div>`}</details>`}
+function how(p,L){const x=L[L.length-1],n=v=>+v.toFixed(3),f=S.dv?S.dv.f:.13;
+const load=['Load Factor','1 + 3% per extra passenger (+3%/extra pax), plus 4% with luggage (+4% luggage)'];
+const steps=p?[load,['Bus First','Distance × 0.03 kg/km'],['Super Saver (50/50 or Segment Split)','Distance × Car Rate × Load Factor ÷ (your passengers + 1). The split type changes your fare only'],['Solo / Group Ride','Distance × Car Rate × Load Factor ÷ your passengers'],['Net CO₂ Saved','Solo Petrol Baseline (Distance × 0.17) − Your Footprint (0.00 kg if riding alone or replacing a bus)']]
+:[load,['Total Car Output','Distance × Your Registered Car Rate × Load Factor'],['Per-Person Footprint','Total Car Output ÷ Occupants (driver + passengers)'],['Est. Avoided','Solo Petrol Baseline (Distance × 0.17) per shared rider']];
+let ex;
+if(x){const d=x.km.toFixed(2),w=n(x.wm||1),r=x.riders||n(x.km*x.factor/x.emitted),c=x.pax||1;ex=p?`${esc(x.route)} (${rideName(x.service,c)}): ${d} × ${x.factor} × ${w} ÷ ${r} = ${kg(x.emitted)} CO₂. Saved: ${x.co2?`${d} × 0.17 − ${kg(x.emitted)} = ${kg(x.co2)}`:kg(0)}.`
+:`${esc(x.route)}: ${d} × ${x.factor} × ${w} = ${kg(x.emitted)} total → ${kg(x.emitted/(c+1))} per person with ${c} passenger(s). Est. avoided: ${d} × 0.17 × ${c} = ${kg(x.co2)}.`}
+else ex=p?'Sisiran → KTM Arau, 18.5 km, 1.3L EEV, 50/50: 18.5 × 0.13 × 0.5 = 1.20 kg CO₂ vs. 3.15 kg solo petrol → 1.95 kg saved.':`18.5 km in ${S.dv?'your car':'a 1.3L EEV'}: 18.5 × ${f} = ${kg(18.5*f)} total → ${kg(18.5*f/2)} per person with 1 passenger.`;
+return`<div class="how"><h3>How Calculation Works</h3><ul>${steps.map(([a,b])=>`<li><b>${a}</b> = ${b}</li>`).join('')}</ul><b>Emission rates (kg CO₂/km)</b><div class="rates">${['Bus: 0.03','EV: 0.06','Hybrid: 0.10–0.12','EEV: 0.12–0.15','Petrol: 0.14–0.21','Baseline solo petrol: 0.17'].map(r=>`<span>${r}</span>`).join('')}</div><small>Illustrative pilot estimates.</small><div class="c"><b>${x?'Your latest trip':'Sample Worked Calculation'}</b><p>${ex}</p></div></div>`}
+function impact(){const p=S.role=='p',L=S.log.filter(x=>x.role==S.role),day=L.filter(x=>new Date(x.ts).toDateString()==new Date().toDateString()),sum=(l,k)=>l.reduce((s,x)=>s+x[k],0),em=sum(day,'emitted'),av=sum(day,'co2'),n=day.length,count=s=>day.filter(x=>x.service==s).length,v=S.dv;
+let text;
+if(p){text=n?`Across your ${n} trip(s) today (${count('Bus First')} Bus-First, ${count('Super Saver')} Super Saver, ${count('Solo Ride')} Solo), your footprint is ${kg(em)} CO₂. You saved about ${kg(av)} compared with solo petrol cars. Solo and bus-replacing trips add 0.0 kg saved.`:'No passenger trips logged yet (starts at 0 so nothing is inflated). Because you ride across different drivers’ cars and campus buses, UniPool calculates each trip using the exact service (Bus, Shared, or Solo) and that driver’s engine type/CC.';
+}
+else{text=!v?'Complete Driver Verification to see your car’s impact.':n?`Today your ${v.label} drove ${n} trip(s) (${sum(day,'km').toFixed(1)} km), producing ${kg(em)} CO₂ total. With one student sharing, emissions are about ${kg(em/2)} per person, with an estimated ${kg(av)} avoided from separate cars.`:`Your registered vehicle is a ${v.label} (~${v.f} kg CO₂/km). Driver calculations use your engine type, CC and distance driven, and show how filling empty seats lowers CO₂ per person.`}
+return`<div class="r">${chip('role','p','Passenger',p)}${chip('role','d','Driver',!p)}</div><div class="c"><h3>Environmental • SDG 11</h3><h2 class="g">${kg(em)} CO₂ emitted today</h2><p>${p?`Trips ${n} · Shared ${count('Super Saver')} · Bus-First ${count('Bus First')} · Saved ${kg(av)}`:`Trips driven ${n} · Est. solo cars kept off the road ${n}`}</p>${day.map(x=>`<small>${x.route} • ${rideName(x.service,x.pax)} • ${x.vehicleLabel} → ${kg(x.emitted)} CO₂</small>`).join('')}<div class="c"><b>${p?'Customer':'Driver'} Impact Summary</b><p>${text}</p></div>${how(p,L)}${estimator()}${!p&&!v?'<button class="w go" data-a="nav" data-v="Driver">Complete Driver Verification</button>':''}<small>Illustrative pilot estimates, not measurements.</small></div>
+<div class="c"><h3>Social</h3><p>UUM Gmail and vehicle sticker required (simulated checks), with mutual safety tools.</p></div><div class="c"><h3>Economic (all logged trips)</h3><p>${p?'Saved vs. solo':'Cost recovery collected (demo)'}: <b>${rm(sum(L,'rm'))}</b><br>Platform fee: RM0</p></div>
+<p class="c ${day.some(x=>x.service=='Solo Ride'&&!(x.pax>1)||p&&!x.co2)?'y':'g'}">${day.some(x=>x.service=='Solo Ride'&&!(x.pax>1)||p&&!x.co2)?'Systems tip: a Solo or bus-replacing trip reduces the balance. Try Bus First or sharing.':'Systems balance: no Solo or bus-replacing trips today.'}</p><div class="c"><h3>Privacy & Data Shield</h3><p>UUM Gmail only · Phone Hidden · Trip logs auto-wipe after 30 days</p><button class="w" data-a="wipe">Delete My Data</button></div>`}
+const PT=['Petrol (Standard)','EEV (Energy Efficient Vehicle)','Hybrid (HEV)','Electric (EV)'],CC=['≤1.0L','1.3L','1.5L','1.8L+'];
+const field=(id,l,h)=>`<label class="f" for="${id}">${l}</label>${h}`;
+const file=(cls,l)=>`<label class="fl">${l}<input class="${cls}" type="file" accept="image/*"></label>`;
+const photos=()=>['Full-face photo','Car photo','UUM Vehicle Sticker (mandatory)'].map(l=>file('ph',l)).join('');
+const engine=()=>`<select id="pt" aria-label="Vehicle Powertrain">${opt(PT)}</select><select id="cc" aria-label="Engine CC">${opt(CC)}</select>`;
+const seatPick=()=>`<label class="f" for="seats">Max passenger seats</label><select id="seats">${opt([1,2,3,4],4)}</select>`;
+const mkdv=(p,pt,c,seats)=>({seats,p,powertrain:pt,cc:pt[1]=='l'?'N/A (Full EV)':c,f:fac(pt,c),label:(pt[1]=='l'?'':c+' ')+pt.split(' (')[0]});
+function login(){const reg=auth=='register';
+const email=field('em','UUM Gmail','<input id="em" type="email" placeholder="name@uum.edu.my" autocomplete="email">'),matric=field('mx','Matric number','<input id="mx" inputmode="numeric" maxlength="6" placeholder="6 digits">'),role=field('rl',reg?'Register as':'Log in as',`<select id="rl">${opt(['Student Passenger','Student Driver'])}</select>`);
+return`<div class="hero"><div aria-hidden="true">🚗</div><h2>UniPool Lite</h2><small>Shared rides for UUM, Changlun and KTM Arau</small></div>
+<div class="c"><div class="r">${[['login','Log in'],['register','Register']].map(([v,l])=>`<button data-a="auth" data-v="${v}" aria-pressed="${auth==v}" style="flex:1">${l}</button>`).join('')}</div>
+${reg?`${email}${field('nm','Full name','<input id="nm" placeholder="Your name" autocomplete="name">')}${matric}${field('gd','Gender',`<select id="gd">${opt(['Female','Male'])}</select>`)}${file('pf','Profile Photo')}${role}
+<div id="drv" hidden><h3>One-Time Driver Verification</h3>${field('vp','Vehicle plate','<input id="vp" placeholder="Plate number">')}<label class="f">Powertrain and engine CC</label>${engine()}${seatPick()}${photos()}</div>
+<button class="w" data-a="sample">Attach sample photos (for quick testing)</button><p id="sp" class="g" role="status"></p>`:email+matric+role}
+<p id="le" class="e" role="alert"></p><button class="w go" data-a="${auth}" style="text-align:center">${reg?'Register':'Log in'}</button>${reg?'':'<button class="w" data-a="demo">Use Demo Account (aina@uum.edu.my / 290000)</button>'}<small>Prototype only: accounts stay on this device, photos are not uploaded or stored, and UUM identity is not actually checked.</small></div>`}
+function enter(a,driver){S.u={email:a.email,name:a.name,matric:a.matric,g:a.gender};S.dv=a.dv?{...a.dv}:null;S.role=driver?'d':'p';tab=driver?'Driver':'Home';S.sample=0}
+const mail=()=>$('#em').value.replace(/\s/g,'').toLowerCase();
+const fail=t=>{$('#le').textContent=t;return 1};
+function render(){app.classList.toggle('sun',!!S.sun);$('#out').hidden=!S.u;$('#th').textContent=S.sun?'Dark':'Sunlight';
+$('#nv').innerHTML=S.u?['Home','Bus Alert','Driver','Impact'].map(t=>chip('nav',t,t,tab==t)).join(''):'';
+const m=$('#m'),y=m.scrollTop,view=S.u?'':auth;if(S.u||m.dataset.v!==view)m.innerHTML=!S.u?login():{Home:home,'Bus Alert':alerts,Driver:driver,Impact:impact}[tab]();m.dataset.v=view;m.scrollTop=y;bad=false;options();draw();m.scrollTop=y;save()}
+function fallback(el){el.innerHTML=S.saver?'<div class="c">Map hidden. No map data is downloaded.</div>':'<div id="map"><svg class="offline-svg" viewBox="0 0 300 150" role="img" aria-label="Offline route sketch"><path d="M270 40L190 80L110 100L20 120" fill="none" stroke="#F5B800" stroke-width="6"/><text x="10" y="20" fill="#888">Offline sketch: UUM to Arau</text></svg></div>'}
+function draw(){const el=$('#slot');if(!el)return;if(S.saver||!navigator.onLine||failed)return fallback(el);
+if(!window.L){el.textContent='Loading map…';if(!loading){loading=1;const u='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.',c=document.createElement('link'),s=document.createElement('script');c.rel='stylesheet';c.href=u+'css';s.src=u+'js';s.onerror=()=>{failed=1;draw()};c.onload=()=>{document.head.append(s)};c.onerror=s.onerror;s.onload=draw;document.head.append(c)}return}
+if(!mapEl){mapEl=document.createElement('div');mapEl.id='map';el.replaceChildren(mapEl);map=L.map(mapEl).setView([6.46,100.5],13);map.attributionControl.setPrefix('Leaflet');L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri'}).addTo(map);layer=L.layerGroup().addTo(map)}
+else el.replaceChildren(mapEl);
+const fit=()=>setTimeout(()=>{map.invalidateSize();map.fitBounds(mapLine,{padding:[32,32],maxZoom:15})},60);
+const k=S.a+'-'+S.b;if(k==mapKey)return fit();mapKey=k;layer.clearLayers();
+const P=i=>[ST[i][1],ST[i][2]],a=P(S.a),b=P(S.b),mid=[P(0),P(6),P(7),[6.438,100.35],P(8)].filter(x=>x[1]>Math.min(a[1],b[1])&&x[1]<Math.max(a[1],b[1])).sort((x,z)=>a[1]>b[1]?z[1]-x[1]:x[1]-z[1]),line=trip().on?[a,b]:[a,...mid,b];mapLine=line;
+const mk=(p,h)=>L.marker(p,{icon:L.divIcon({html:h,className:'',iconSize:[20,20]})}).addTo(layer);
+L.polyline(line,{color:'#F5B800',weight:5}).addTo(layer);mk(a,'<div class="dot"></div>');mk(b,'<span style="font-size:24px">📍</span>').getElement().style.filter='sepia(1) saturate(5)';mk([a[0]+.001,a[1]+.0015],'🚗');mk([a[0]-.0012,a[1]-.001],'🚗');fit()}
+function log(role,service,t,label,f,car,fare){const bus=service=='Bus First',wm=bus?1:t.wm,pax=bus?1:t.pax,riders=role=='d'||bus?1:service=='Super Saver'?pax+1:pax,emitted=t.km*f*wm/riders,shared=service!='Solo Ride'||pax>1;
+S.log.push({ts:Date.now(),role,service,vehicleLabel:label,factor:f,km:t.km,route:t.route,pax,lug:bus?0:t.lug,wm,riders,emitted,co2:car&&shared?Math.max(0,role=='d'?t.km*.17*pax:t.km*.17-emitted):0,rm:fare})}
+const A={
+theme:()=>{S.sun^=1},nav:v=>{tab=v},saver:()=>{S.saver^=1},step:k=>{S.trip[k]=!S.trip[k]},
+chat:v=>{openChat(v||'trip');return 1},quick:(v,b)=>{send(b.textContent);return 1},send:()=>{send($('#ch').value);return 1},gps:()=>{S.a=0},role:v=>{S.role=v},bf:v=>{bf=v},online:()=>{S.on^=1},
+close:()=>$('#d').close(),
+logout:()=>{S.u=S.trip=S.job=S.recentChat=S.dv=null;S.jobMsgs=[];S.sample=S.on=0;S.role='p';tab='Home';auth='login';flt={};$('#d').close()},
+auth:v=>{auth=v},
+demo:()=>{$('#em').value=DEMO.email;$('#mx').value=DEMO.matric;return A.login()&&1||(render(),1)},
+login:()=>{const e=mail(),x=$('#mx').value.trim();if(!/^[^@]+@uum\.edu\.my$/.test(e))return fail('Enter an @uum.edu.my address.');if(!/^\d{6}$/.test(x))return fail('Enter your 6-digit matric number.');
+const a=S.accounts.find(a=>a.email==e&&a.matric==x);if(!a)return fail('Account not found. Please register first or tap Use Demo Account.');enter(a,$('#rl').value.includes('Driver'))},
+register:()=>{const e=mail(),x=$('#mx').value.trim(),name=$('#nm').value.trim(),driver=$('#rl').value.includes('Driver'),has=el=>el.files&&el.files[0];
+if(!/^[^@]+@uum\.edu\.my$/.test(e))return fail('Enter an @uum.edu.my address.');if(!name)return fail('Enter your full name.');if(!/^\d{6}$/.test(x))return fail('Enter your 6-digit matric number.');
+if(S.accounts.some(a=>a.email==e||a.matric==x))return fail('That email or matric number is already registered. Please log in.');
+if(!S.sample&&!has($('.pf')))return fail('Add a profile photo.');
+const p=$('#vp').value.trim();if(driver&&!p)return fail('Enter your vehicle plate.');
+if(driver&&!S.sample&&[...document.querySelectorAll('.ph')].some(el=>!has(el)))return fail('Add all three driver photos, including the UUM sticker.');
+const a={email:e,name,matric:x,gender:$('#gd').value,photo:true,dv:driver?mkdv(p,$('#pt').value,$('#cc').value,+$('#seats').value):null};S.accounts.push(a);enter(a,driver);toast('Account registered on this device')},
+pax:v=>{S.pax=+v;if(S.pax>=3)S.tier='Solo Ride'},lug:()=>{S.lug^=1},
+tier:v=>{S.tier=v;S.match=null;if(v=='Super Saver')S.splitMode='mid'},
+drivers:v=>{v!='direct'&&S.tier=='Solo Ride'&&S.pax<=2?matchPop():drivers();return 1},
+match:v=>{if(v=='yes'){S.tier='Super Saver';S.splitMode='same';S.match=S.a+'-'+S.b;options();save()}drivers();return 1},
+flt:v=>{flt[v]=!flt[v];if(v[0]!='d'){drivers();return 1}},
+reviews:i=>{const d=DR[i],[r,c]=rating(d);dlg(`<h2>${d.n}</h2><p>${d.v} · ${d.p}<br>${d.t}<br>★ ${r} (${c})</p><small>Sample profile and reviews</small>`+[...S.rev.filter(x=>x.d==d.n).reverse().map(x=>[x.by,'Just now',x.text,x.s,x.tags]),...d.rv].map(x=>`<div class="c"><b>${esc(x[0])} • ${x[1]}</b>${x[3]?`<div>★ ${x[3]} ${x[4]}</div>`:''}<p>${esc(x[2])}</p></div>`).join('')+'<button class="w" data-a="drivers" data-v="direct">Back to drivers</button>');return 1},
+book:i=>{if(S.pax>DR[i].seats)return 1;if(S.pax>=3)S.tier='Solo Ride';const t=trip(),d=DR[i];S.trip={d:+i,a:S.a,b:S.b,route:t.route,service:S.tier,split:S.splitMode,pax:S.pax,lug:S.lug,msgs:[],rm:S.tier=='Super Saver'?t.ss:t.solo};S.match=null;S.splitMode='mid';$('#d').close()},
+cancel:()=>{cancelModal('passenger');return 1},
+proof:()=>{proof=true;$('#ps').textContent='✓ Sample proof photo attached';return 1},
+confirm:role=>{const r=$('[name=why]:checked');if(!r){msg('Select a reason before cancelling.');return 1}
+const i=+r.value,pass=role=='passenger',has=proof||!!$('#pp').files[0];if(pass&&i<2&&!has){msg('Photo proof is required for a mismatch report.');return 1}
+if(pass?!S.trip:S.job==null)return 1;
+S.cancels.push({ts:Date.now(),by:role,email:S.u.email,reason:REASONS[role][i],note:$('#cn').value.trim(),proof:has,route:pass?S.trip.route:trip(Q[S.job].a,Q[S.job].b).route});
+if(pass)S.trip=null;else{S.job=null;S.jobMsgs=[]}$('#d').close();toast('Ride cancelled (reason recorded on this device — no live authority alerted)')},
+bus:()=>{dlg(`<h3>Would you have taken a private car or e-hailing otherwise?</h3><button class="w" data-a="took" data-v="1">Yes — avoided a car trip</button><button class="w" data-a="took" data-v="">No — I normally take the bus</button>`);return 1},
+took:v=>{if(Date.now()-S.tc<6e4){msg('Please wait 60 seconds between bus logs.');return 1}S.tc=Date.now();const t=trip(S.a,S.b,1,0);log('p','Bus First',t,t.on?'UUM Shuttle Bus':'Feeder / public bus',.03,!!v,v&&t.on?t.solo:0);$('#d').close();toast('Bus trip logged')},
+share:()=>{const x=S.trip,d=DR[x.d];dlg(`<h3>Share Trip</h3><textarea id="sh" rows="5" readonly aria-label="Trip card">UniPool demo trip\n${d.n}, ${d.p}\n${d.v}\n${x.route}</textarea><button class="w go" data-a="copy">Copy</button>`);return 1},
+copy:()=>{const e=$('#sh');e.select();(navigator.clipboard?navigator.clipboard.writeText(e.value):Promise.reject()).then(()=>msg('Copied.')).catch(()=>msg('Text selected. Copy it manually.'));return 1},
+sos:()=>{dlg('<h3>Emergency Info & Call Preview</h3><p>UUM Polis Bantuan:<br>04-928 3333<br>04-928 2424<br>Emergency: 999</p><p class="e">No live call or automatic security alert is placed from this web app. Dial from your phone.</p>');return 1},
+finish:()=>{if(!S.trip.ok||!S.trip.arrived)return 1;dlg(`<h3>Rate your driver</h3><div class="r">${[1,2,3,4,5].map(n=>chip('star',n,n+'★')).join('')}</div><div class="r">${['Polite','Punctual','Safe Driving','Clean Car'].map(t=>chip('tag',t,t)).join('')}</div><textarea id="tx" aria-label="Review (optional)" placeholder="Review (optional)"></textarea><b>Without UniPool, how would you have travelled?</b><label><input type="radio" name="s" value="car">Solo Car / E-Hailing</label><label><input type="radio" name="s" value="bus">Campus / Public Bus</label><button class="w go" data-a="rate">Submit</button>`);return 1},
+star:(v,b)=>{b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));return 1},
+tag:(v,b)=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true');return 1},
+rate:()=>{const s=$('[data-a=star][aria-pressed=true]'),q=$('[name=s]:checked');if(!s||!q){msg('Choose a star rating and answer the sustainability check.');return 1}const x=S.trip,d=DR[x.d],t=trip(x.a,x.b,x.pax||1,x.lug||0);S.rev.push({d:d.n,by:S.u.name,s:+s.dataset.v,tags:[...document.querySelectorAll('[data-a=tag][aria-pressed=true]')].map(e=>e.dataset.v).join(', '),text:$('#tx').value});log('p',x.service,t,d.v,d.f,q.value=='car',t.solo-x.rm);S.recentChat={d:x.d,route:x.route,msgs:x.msgs||[],expiresAt:Date.now()+30*60*1000};S.trip=null;$('#d').close();toast('Trip and review saved on this device')},
+report:()=>{dlg(`<h3>Report crowd</h3><select id="bs" aria-label="Bus stop">${['DKG & Central','Inasis & Gate'].map(g=>`<optgroup label="${g}">${S.bus.map((s,i)=>s.g==g?`<option value="${i}">${s.n}</option>`:'').join('')}</optgroup>`).join('')}</select><input id="bn" type="number" min="0" max="100" aria-label="Students waiting" placeholder="Students waiting"><div class="r">${[10,18,25].map(n=>chip('pre',n,`${n} (${stat(n)[0]})`)).join('')}</div><p id="pv" aria-live="polite">Enter a number</p><input id="bt" aria-label="Note" placeholder="Note (optional)" maxlength="80"><button class="w go" data-a="submit">Submit Stop Report</button>`);return 1},
+pre:v=>{$('#bn').value=v;preview();return 1},
+submit:()=>{const v=$('#bn').value,n=+v,w=S.bc+9e5-Date.now();if(v===''||!Number.isInteger(n)||n<0||n>100){msg('Enter a whole number from 0 to 100.');return 1}if(w>0){msg(`Cooldown: ${Math.ceil(w/6e4)} min left.`);return 1}Object.assign(S.bus[$('#bs').value],{c:n,note:$('#bt').value,u:'Your report',ts:Date.now()});S.bc=Date.now();$('#d').close();toast('Saved on this prototype only. No authority was alerted.')},
+sample:()=>{S.sample=1;$('#sp').textContent='✓ Sample photos attached';save();return 1},
+verify:()=>{const p=$('#vp').value.trim(),pt=$('#pt').value,c=$('#cc').value;if(!p||!$('#vn').value.trim()||!S.sample&&[...document.querySelectorAll('.ph')].some(e=>!e.files[0])){toast('Add name, plate and all three photos, including the sticker.');return 1}S.dv=mkdv(p,pt,c,+$('#seats').value);const a=account();if(a)a.dv={...S.dv}},
+accept:v=>{S.job=+v;S.jobMsgs=[]},
+done:()=>{const t=trip(Q[S.job].a,Q[S.job].b,Q[S.job].pax,Q[S.job].lug);log('d','Super Saver',t,S.dv.label,S.dv.f,true,t.ss);S.job=null;S.jobMsgs=[];toast('Driver trip logged')},
+abort:()=>{cancelModal('driver');return 1},
+wipe:()=>{dlg('<h3>Delete all your UniPool data, including registered accounts, on this device?</h3><button class="w go" data-a="erase">Delete My Data</button>');return 1},
+erase:()=>{try{localStorage.removeItem(KEY)}catch{}location.reload();return 1}};
+const REASONS={passenger:['Wrong car model or plate number (Mismatch)','Driver does not match profile photo / identity','Driver behavior feels unsafe or uncomfortable','Driver delayed / did not arrive at pickup','Change of plans / took campus bus instead'],
+driver:['More passengers arrived than booked (e.g., booked 1, group showed up)','Passenger no-show at pickup point','Passenger does not match profile photo / matric','Undeclared heavy luggage (does not fit safely)','Suspicious behavior / I feel unsafe']};
+let proof=false;
+function cancelModal(role){proof=false;const pass=role=='passenger';
+dlg(`<h3>${pass?'Cancel Ride':'Cancel Ride (Safety / Suspicious Passenger)'}</h3><b>Reason (required)</b>${REASONS[role].map((r,i)=>`<label><input type="radio" name="why" value="${i}">${r}</label>`).join('')}
+<p id="req" class="y" aria-live="polite"></p><label class="fl">Upload photo proof<input id="pp" type="file" accept="image/*"></label><button class="w" data-a="proof">Attach sample proof photo</button><p id="ps" class="g" role="status"></p><input id="cn" aria-label="Details (optional)" placeholder="Details (optional)" maxlength="120">
+<small>${pass?'Photo is optional if taking a picture puts you at risk — call UUM Security 04-928 3333 if in danger.':'No penalty. No automatic security alert is sent. UUM Security: 04-928 3333.'} Photos are not uploaded or stored.</small><button class="w go" data-a="confirm" data-v="${role}">Confirm Cancellation</button>`)}
+function chatData(c){if(c=='job')return S.job!=null&&{p:Q[S.job],list:S.jobMsgs};
+const x=c=='recent'?live()&&S.recentChat:S.trip;return x&&{p:DR[x.d],list:x.msgs||(x.msgs=[])}}
+function bubbles(){const b=$('#box'),c=chatData(chatCtx);if(!b||!c)return;
+b.innerHTML=c.list.map(m=>`<div class="b ${m.me?'me':''}">${esc(m.t)}<small>${clock(m.ts)}</small></div>`).join('')||'<small>No messages yet.</small>';b.scrollTop=b.scrollHeight}
+function openChat(ctx){const c=chatData(ctx);if(!c)return;
+dlg(`<h3>Safe Chat</h3>${who(c.p)}<small>Phone numbers hidden</small><div id="box" role="log"></div><div class="r">${['I am at the pickup bay','Please confirm your plate','Left my item in the car'].map(t=>`<button class="pill" data-a="quick">${t}</button>`).join('')}</div><div class="r" style="flex-wrap:nowrap"><input id="ch" aria-label="Message" placeholder="Type a message" autocomplete="off" maxlength="200"><button class="go" data-a="send">Send</button></div><small>Local simulated chat in prototype mode — no external SMS sent</small>`);chatCtx=ctx;bubbles()}
+function send(text){text=text.trim();const ctx=chatCtx,c=chatData(ctx);if(!text||!c)return;
+c.list.push({me:1,t:text,ts:Date.now()});$('#ch').value='';bubbles();save();
+setTimeout(()=>{const n=chatData(ctx);if(!n||n.list!==c.list)return;const job=ctx=='job';
+const reply=/plate/i.test(text)?(job?'Sure, I will check your plate before getting in.':`My plate is ${n.p.p}. Please check it before you get in.`):/left|item/i.test(text)?(job?'Thanks, I will check with you.':'I will check the car and reply here.'):/pickup/i.test(text)?(job?'Okay, walking to you now.':'Okay, on my way to the pickup bay.'):'Noted, thank you.';
+n.list.push({t:reply,ts:Date.now()});save();bubbles()},600)}
+app.onkeydown=e=>{if(!S.u&&['em','nm','mx','vp'].includes(e.target.id)&&e.key=='Enter'&&!A[auth]())render();if(e.target.id=='ch'&&e.key=='Enter'&&!e.isComposing){e.preventDefault();send(e.target.value)}};
+setInterval(()=>{document.querySelectorAll('[data-ts]').forEach(e=>e.textContent=reported(+e.dataset.ts));
+if(!S.recentChat)return;if(live()){const e=$('#left');if(e)e.textContent=left();return}
+S.recentChat=null;save();$('#rc')?.remove();if(chatCtx=='recent'&&$('#d').open){$('#d').close();$('#db').innerHTML='';toast('Lost & Found chat closed for privacy')}},1000);
+app.onclick=e=>{const l=e.target.closest('[data-s]');if(l){S[l.dataset.k]=+l.dataset.s;return render()}const b=e.target.closest('[data-a]');if(b&&!A[b.dataset.a](b.dataset.v,b))render()};
+const list=k=>$('#list').innerHTML=ST.map((s,i)=>`<button class="w" data-k="${k}" data-s="${i}">${s[0]}</button>`).join('');
+app.addEventListener('focusin',e=>{const k=e.target.dataset.loc;if(k){e.target.select();list(k)}});
+function preview(){const v=$('#bn').value,p=$('#pv');p.textContent=v===''?'Enter a number':'Status: '+stat(+v)[0];p.className=v===''?'':stat(+v)[1]}
+app.oninput=e=>{const t=e.target,k=t.dataset.loc;if(t.id=='bn')preview();if(k){const i=ST.findIndex(s=>s[0].toLowerCase()==t.value.trim().toLowerCase());bad=i<0;if(!bad)S[k]=i;options();if(!bad){draw();save()}}};
+app.onchange=e=>{const t=e.target;if(t.name=='why'&&$('[data-a=confirm]').dataset.v=='passenger')$('#req').textContent=t.value<2?'Photo proof is required for this reason.':'Photo proof is optional.';if(t.id=='rl'&&$('#drv'))$('#drv').hidden=!t.value.includes('Driver');if(t.dataset.e){const k=t.dataset.e;(S.role=='p'?S.est:S.fc)[k]=k=='n'||k=='km'?+t.value:t.value;$('#estOut').innerHTML=calc();save()}if(t.id=='pt'){$('#cc').disabled=t.value[1]=='l'}};
+addEventListener('online',()=>{failed=loading=0;draw()});addEventListener('offline',draw);
+render();
+</script>
+</body>
+</html>
